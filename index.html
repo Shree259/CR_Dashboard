@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CR Team Daily Dashboard — Daily Operations & Performance Overview with data upload and export capabilities.">
+  <title>CR Team Daily Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- SheetJS for Excel/CSV parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + html2canvas for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- JSZip for PBIX/archive export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+
+<!-- ═══════════════════════ LOADING OVERLAY ═══════════════════════ -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+</div>
+
+<!-- ═══════════════════════ TOAST ═══════════════════════ -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════ COLUMN MAPPING MODAL ═══════════════════════ -->
+<div class="modal-overlay" id="mappingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📋 Map Your Data Columns</h2>
+      <button class="modal-close" id="modalClose">&times;</button>
+    </div>
+    <div class="modal-body" id="mappingBody">
+      <!-- Dynamic mapping rows inserted by JS -->
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="modalCancel">Cancel</button>
+      <button class="btn btn-primary" id="modalApply">Apply Mapping</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ APP LAYOUT ═══════════════════════ -->
+<div class="app-layout">
+
+  <!-- ─────── SIDEBAR ─────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h2>CR TEAM<br>DASHBOARD</h2>
+      <div class="logo-subtitle">Operations Hub</div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-page="overview">
+        <span class="nav-icon">📊</span> Overview
+      </button>
+      <button class="nav-item" data-page="team-performance">
+        <span class="nav-icon">👥</span> Team Performance
+      </button>
+      <button class="nav-item" data-page="approval-analysis">
+        <span class="nav-icon">✅</span> Approval Analysis
+      </button>
+      <button class="nav-item" data-page="vkyc-analysis">
+        <span class="nav-icon">☑️</span> VKYC Analysis
+      </button>
+      <button class="nav-item" data-page="audit-tenure">
+        <span class="nav-icon">📑</span> Audit &amp; Tenure
+      </button>
+      <button class="nav-item" data-page="hourly-trend">
+        <span class="nav-icon">⏱️</span> Hourly Trend
+      </button>
+      <button class="nav-item" data-page="raw-data">
+        <span class="nav-icon">📄</span> Raw Data
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-footer-item">
+        <span class="sidebar-footer-label">Report Date</span>
+        <span class="sidebar-footer-value" id="sidebarDate">-- -- ----</span>
+      </div>
+      <div class="sidebar-footer-item">
+        <span class="sidebar-footer-label">Report Time</span>
+        <span class="sidebar-footer-value" id="sidebarTime">-- : -- : --</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ─────── MAIN CONTENT ─────── -->
+  <main class="main-content">
+
+    <!-- Header -->
+    <header class="dashboard-header">
+      <div class="header-left">
+        <h1>CR Team Daily Dashboard</h1>
+        <p>Daily Operations &amp; Performance Overview</p>
+      </div>
+      <div class="header-controls">
+        <div class="header-control-group">
+          <span class="control-icon">📅</span>
+          <input type="date" id="reportDate">
+        </div>
+        <div class="header-control-group">
+          <span class="control-icon">🕐</span>
+          <input type="time" id="reportTime" value="--:--">
+        </div>
+        <div class="export-bar">
+          <button class="btn-export pdf" id="btnExportPDF" title="Export as PDF">
+            <span>📄</span> PDF
+          </button>
+          <button class="btn-export excel" id="btnExportExcel" title="Export as Excel (PBIX compatible)">
+            <span>📊</span> Excel
+          </button>
+          <button class="btn-export pbi" id="btnExportPBI" title="Export Power BI Template">
+            <span>⚡</span> PBIT
+          </button>
+        </div>
+        <div class="company-badge">
+          Your Company
+          <span class="badge-avatar">👤</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Upload Bar -->
+    <div class="upload-bar">
+      <label for="fileUpload">
+        <span>📁</span> Upload Data Sheet
+      </label>
+      <input type="file" id="fileUpload" accept=".csv,.xlsx,.xls">
+      <span class="upload-hint">Supports CSV, XLSX, XLS files</span>
+      <span class="upload-status" id="uploadStatus">
+        <span>✅</span> <span id="uploadFileName"></span>
+      </span>
+    </div>
+
+    <!-- Content Area -->
+    <div class="content-area">
+
+      <!-- ═══════════════ PAGE: OVERVIEW ═══════════════ -->
+      <section class="page-section active" id="page-overview">
+
+        <!-- KPI Cards Row -->
+        <div class="kpi-row">
+          <div class="kpi-card blue" id="kpiReviewEMI">
+            <div class="kpi-icon blue">📋</div>
+            <div class="kpi-info">
+              <div class="kpi-label">TOTAL REVIEW EMI</div>
+              <div class="kpi-value" id="kpiReviewEMIVal">--</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+          <div class="kpi-card green" id="kpiTotalApproval">
+            <div class="kpi-icon green">✅</div>
+            <div class="kpi-info">
+              <div class="kpi-label">TOTAL APPROVAL</div>
+              <div class="kpi-value" id="kpiTotalApprovalVal">--</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+          <div class="kpi-card green" id="kpiApprovalRate">
+            <div class="kpi-icon orange">📈</div>
+            <div class="kpi-info">
+              <div class="kpi-label">APPROVAL RATE EMI</div>
+              <div class="kpi-value" id="kpiApprovalRateVal">-- %</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+          <div class="kpi-card red" id="kpiPendingFiles">
+            <div class="kpi-icon red">📑</div>
+            <div class="kpi-info">
+              <div class="kpi-label">PENDING FILES</div>
+              <div class="kpi-value" id="kpiPendingFilesVal">--</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+          <div class="kpi-card purple" id="kpiManualAudit">
+            <div class="kpi-icon purple">🔍</div>
+            <div class="kpi-info">
+              <div class="kpi-label">MANUAL AUDIT</div>
+              <div class="kpi-value" id="kpiManualAuditVal">--</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+          <div class="kpi-card teal" id="kpiVKYCTotal">
+            <div class="kpi-icon teal">☑️</div>
+            <div class="kpi-info">
+              <div class="kpi-label">VKYC TOTAL</div>
+              <div class="kpi-value" id="kpiVKYCTotalVal">--</div>
+              <div class="kpi-sub">No Data</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 1: Agent Performance | Approval Breakdown | Tenure Analysis -->
+        <div class="dashboard-grid">
+          <div class="grid-row three-col">
+
+            <!-- Agent Performance vs Target -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon blue">📊</span>
+                <h3>Agent Performance vs Target</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="table-scroll">
+                  <table class="data-table" id="agentPerfTable">
+                    <thead>
+                      <tr>
+                        <th>CR Team</th>
+                        <th>Review per CR</th>
+                        <th>Approve per CR</th>
+                        <th>KPI Target</th>
+                        <th>Approve % vs Target</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="no-data-row">
+                        <td colspan="5">
+                          <div class="no-data-state">
+                            <div class="no-data-icon">📊</div>
+                            <div class="no-data-text">No data available</div>
+                            <div class="no-data-sub">Add data to see the visual</div>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Approval Breakdown (Donut) -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon green">🔄</span>
+                <h3>Approval Breakdown</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="donut-wrapper">
+                  <div class="donut-chart-wrapper">
+                    <canvas id="approvalDonutChart"></canvas>
+                    <div class="donut-center-label">
+                      <div class="center-value" id="approvalDonutCenter">--</div>
+                      <div class="center-sub">No Data</div>
+                    </div>
+                  </div>
+                  <div class="chart-legend" id="approvalDonutLegend">
+                    <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#3b82f6"></span> System Approval Re-loan</div>
+                    <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#22c55e"></span> System Approval First Loan</div>
+                    <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#f59e0b"></span> Manual Approval EMI</div>
+                  </div>
+                </div>
+                <div style="text-align:center; margin-top:12px; font-size:0.78rem; font-weight:700; color:var(--text-secondary);">
+                  TOTAL APPROVAL <span id="totalApprovalLabel" style="color:var(--blue)">--</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tenure Analysis -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon orange">⏳</span>
+                <h3>Tenure Analysis</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="tenure-grid">
+                  <div class="tenure-item">
+                    <div class="tenure-label">60 Days (80%)</div>
+                    <div class="tenure-value" id="tenure60Val">--</div>
+                    <div class="tenure-sub">No Data</div>
+                  </div>
+                  <div class="tenure-item">
+                    <div class="tenure-label">90 Days (80%)</div>
+                    <div class="tenure-value" id="tenure90Val">--</div>
+                    <div class="tenure-sub">No Data</div>
+                  </div>
+                  <div class="tenure-item">
+                    <div class="tenure-label">120 Days (70%)</div>
+                    <div class="tenure-value" id="tenure120Val">--</div>
+                    <div class="tenure-sub">No Data</div>
+                  </div>
+                  <div class="tenure-item">
+                    <div class="tenure-label">180 Days (70%)</div>
+                    <div class="tenure-value" id="tenure180Val">--</div>
+                    <div class="tenure-sub">No Data</div>
+                  </div>
+                  <div class="tenure-avg">
+                    <div class="tenure-label">Average Approval (80%)</div>
+                    <div class="tenure-value" id="tenureAvgVal">-- %</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: VKYC Summary | VKYC Details | Pending Alert | Audit Summary -->
+          <div class="grid-row four-col">
+
+            <!-- VKYC Status Summary (Donut) -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon teal">☑️</span>
+                <h3>VKYC Status Summary</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="vkyc-summary-content">
+                  <div class="donut-chart-wrapper" style="width:120px;height:120px;">
+                    <canvas id="vkycDonutChart"></canvas>
+                    <div class="donut-center-label">
+                      <div class="center-value" id="vkycDonutCenter" style="font-size:1rem;">--</div>
+                      <div class="center-sub" style="font-size:0.6rem;">No Data</div>
+                    </div>
+                  </div>
+                  <div class="vkyc-legend" id="vkycLegend">
+                    <div class="vkyc-legend-item">
+                      <span class="dot" style="background:#22c55e"></span>
+                      <span class="label">Approved</span>
+                      <span class="value" id="vkycApproved">-- (-- %)</span>
+                    </div>
+                    <div class="vkyc-legend-item">
+                      <span class="dot" style="background:#94a3b8"></span>
+                      <span class="label">Dropped</span>
+                      <span class="value" id="vkycDropped">-- (-- %)</span>
+                    </div>
+                    <div class="vkyc-legend-item">
+                      <span class="dot" style="background:#ef4444"></span>
+                      <span class="label">Rejected</span>
+                      <span class="value" id="vkycRejected">-- (-- %)</span>
+                    </div>
+                    <div class="vkyc-legend-item">
+                      <span class="dot" style="background:#f59e0b"></span>
+                      <span class="label">Missed</span>
+                      <span class="value" id="vkycMissed">-- (-- %)</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- VKYC Status Details (Table) -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon green">📋</span>
+                <h3>VKYC Status Details</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="table-scroll">
+                  <table class="data-table" id="vkycDetailsTable">
+                    <thead>
+                      <tr>
+                        <th>VKYC Status</th>
+                        <th>Count</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="no-data-row">
+                        <td colspan="2">
+                          <div class="no-data-state">
+                            <div class="no-data-icon">📋</div>
+                            <div class="no-data-text">No data available</div>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pending Files Alert -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon red">⚠️</span>
+                <h3>Pending Files Alert</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="alert-card-content">
+                  <div class="alert-value" id="pendingAlertVal">--</div>
+                  <div class="alert-label" id="pendingAlertLabel">No Data</div>
+                  <div class="alert-message">
+                    <span class="alert-icon">⚠️</span>
+                    Action Required<br>High number of pending files
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Manual & System Audit Summary -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon purple">🔍</span>
+                <h3>Manual &amp; System Audit Summary</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="audit-list">
+                  <div class="audit-list-item">
+                    <span class="audit-label"><span class="audit-dot" style="background:var(--blue)"></span> Manual Approval First Loan EMI</span>
+                    <span class="audit-value" id="auditManualFirst">--</span>
+                  </div>
+                  <div class="audit-list-item">
+                    <span class="audit-label"><span class="audit-dot" style="background:var(--green)"></span> System Approval First Loan EMI</span>
+                    <span class="audit-value" id="auditSystemFirst">--</span>
+                  </div>
+                  <div class="audit-list-item">
+                    <span class="audit-label"><span class="audit-dot" style="background:var(--purple)"></span> Total (First Loan EMI)</span>
+                    <span class="audit-value" id="auditTotalFirst">--</span>
+                  </div>
+                  <div class="audit-list-item">
+                    <span class="audit-label"><span class="audit-dot" style="background:var(--red)"></span> Manual Audit (EMI)</span>
+                    <span class="audit-value" id="auditManualEMI">--</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 3: Hourly Trend | Summary Totals -->
+          <div class="grid-row two-col">
+
+            <!-- Hourly Approval Trend -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon blue">⏱️</span>
+                <h3>Hourly Approval Trend (EMI)</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="hourly-chart-container">
+                  <canvas id="hourlyTrendChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Summary Totals -->
+            <div class="dash-card">
+              <div class="dash-card-header">
+                <span class="card-icon green">📊</span>
+                <h3>Summary Totals</h3>
+              </div>
+              <div class="dash-card-body">
+                <div class="summary-totals">
+                  <div class="summary-total-item">
+                    <div class="total-label">Total Review EMI</div>
+                    <div class="total-value" id="sumReviewEMI">--</div>
+                    <div class="total-sub">No Data</div>
+                  </div>
+                  <div class="summary-total-item">
+                    <div class="total-label">Total Approval</div>
+                    <div class="total-value" id="sumTotalApproval">--</div>
+                    <div class="total-sub">No Data</div>
+                  </div>
+                  <div class="summary-total-item">
+                    <div class="total-label">Total (First Loan)</div>
+                    <div class="total-value" id="sumFirstLoan">--</div>
+                    <div class="total-sub">No Data</div>
+                  </div>
+                  <div class="summary-total-item">
+                    <div class="total-label">Manual Approval EMI</div>
+                    <div class="total-value" id="sumManualApproval">--</div>
+                    <div class="total-sub">No Data</div>
+                  </div>
+                  <div class="summary-total-item">
+                    <div class="total-label">VKYC Total</div>
+                    <div class="total-value" id="sumVKYCTotal">--</div>
+                    <div class="total-sub">No Data</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Motivational Banner -->
+        <div class="motivation-banner" style="margin-top:16px; border-radius:var(--radius-md);">
+          <span class="banner-icon">🏆</span>
+          Keep up the great work! Let's achieve higher accuracy and better approval rate every day.
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: TEAM PERFORMANCE ═══════════════ -->
+      <section class="page-section" id="page-team-performance">
+        <div class="kpi-row" style="grid-template-columns: repeat(4, 1fr); margin-bottom:20px;">
+          <div class="kpi-card blue">
+            <div class="kpi-icon blue">👥</div>
+            <div class="kpi-info">
+              <div class="kpi-label">TOTAL AGENTS</div>
+              <div class="kpi-value" id="tpTotalAgents">--</div>
+              <div class="kpi-sub">Active</div>
+            </div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-icon green">⭐</div>
+            <div class="kpi-info">
+              <div class="kpi-label">TOP PERFORMER</div>
+              <div class="kpi-value" id="tpTopPerformer" style="font-size:1rem;">--</div>
+              <div class="kpi-sub">Highest Approval</div>
+            </div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-icon orange">📈</div>
+            <div class="kpi-info">
+              <div class="kpi-label">AVG REVIEW/AGENT</div>
+              <div class="kpi-value" id="tpAvgReview">--</div>
+              <div class="kpi-sub">Per agent</div>
+            </div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-icon purple">🎯</div>
+            <div class="kpi-info">
+              <div class="kpi-label">KPI ACHIEVEMENT</div>
+              <div class="kpi-value" id="tpKPIAchieve">-- %</div>
+              <div class="kpi-sub">Average</div>
+            </div>
+          </div>
+        </div>
+        <div class="performance-grid">
+          <div class="dash-card">
+            <div class="dash-card-header">
+              <span class="card-icon blue">📊</span>
+              <h3>Reviews vs Approvals by Agent</h3>
+            </div>
+            <div class="dash-card-body">
+              <div class="perf-chart-container">
+                <canvas id="teamBarChart"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-card-header">
+              <span class="card-icon green">🎯</span>
+              <h3>KPI Target Achievement</h3>
+            </div>
+            <div class="dash-card-body">
+              <div class="perf-chart-container">
+                <canvas id="teamKPIChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-card" style="margin-top:16px;">
+          <div class="dash-card-header">
+            <span class="card-icon blue">📋</span>
+            <h3>Detailed Agent Performance</h3>
+          </div>
+          <div class="dash-card-body">
+            <div class="table-scroll" style="max-height:400px;">
+              <table class="data-table" id="teamDetailTable">
+                <thead>
+                  <tr><th>Agent</th><th>CR Team</th><th>Reviews</th><th>Approvals</th><th>Approval %</th><th>KPI Target</th><th>Achievement %</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="no-data-row"><td colspan="7"><div class="no-data-state"><div class="no-data-icon">📊</div><div class="no-data-text">No data available</div></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: APPROVAL ANALYSIS ═══════════════ -->
+      <section class="page-section" id="page-approval-analysis">
+        <div class="kpi-row" style="grid-template-columns: repeat(4, 1fr); margin-bottom:20px;">
+          <div class="kpi-card green">
+            <div class="kpi-icon green">✅</div>
+            <div class="kpi-info">
+              <div class="kpi-label">SYSTEM APPROVED</div>
+              <div class="kpi-value" id="aaSysApproved">--</div><div class="kpi-sub">Auto</div>
+            </div>
+          </div>
+          <div class="kpi-card blue">
+            <div class="kpi-icon blue">👤</div>
+            <div class="kpi-info">
+              <div class="kpi-label">MANUAL APPROVED</div>
+              <div class="kpi-value" id="aaManApproved">--</div><div class="kpi-sub">Manual</div>
+            </div>
+          </div>
+          <div class="kpi-card red">
+            <div class="kpi-icon red">❌</div>
+            <div class="kpi-info">
+              <div class="kpi-label">REJECTED</div>
+              <div class="kpi-value" id="aaRejected">--</div><div class="kpi-sub">Total</div>
+            </div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-icon orange">📈</div>
+            <div class="kpi-info">
+              <div class="kpi-label">APPROVAL RATE</div>
+              <div class="kpi-value" id="aaRate">-- %</div><div class="kpi-sub">Overall</div>
+            </div>
+          </div>
+        </div>
+        <div class="performance-grid">
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon green">🔄</span><h3>Approval Type Distribution</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="approvalTypeChart"></canvas></div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon blue">📊</span><h3>Approval Trend by Team</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="approvalTeamChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="dash-card" style="margin-top:16px;">
+          <div class="dash-card-header"><span class="card-icon green">📋</span><h3>Approval Details</h3></div>
+          <div class="dash-card-body">
+            <div class="table-scroll" style="max-height:400px;">
+              <table class="data-table" id="approvalDetailTable">
+                <thead><tr><th>Category</th><th>System</th><th>Manual</th><th>Total</th><th>Rate %</th></tr></thead>
+                <tbody><tr class="no-data-row"><td colspan="5"><div class="no-data-state"><div class="no-data-icon">📊</div><div class="no-data-text">No data available</div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: VKYC ANALYSIS ═══════════════ -->
+      <section class="page-section" id="page-vkyc-analysis">
+        <div class="kpi-row" style="grid-template-columns: repeat(4, 1fr); margin-bottom:20px;">
+          <div class="kpi-card green">
+            <div class="kpi-icon green">☑️</div>
+            <div class="kpi-info"><div class="kpi-label">VKYC APPROVED</div><div class="kpi-value" id="vaApproved">--</div><div class="kpi-sub">Passed</div></div>
+          </div>
+          <div class="kpi-card red">
+            <div class="kpi-icon red">❌</div>
+            <div class="kpi-info"><div class="kpi-label">VKYC REJECTED</div><div class="kpi-value" id="vaRejected">--</div><div class="kpi-sub">Failed</div></div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-icon orange">⏳</div>
+            <div class="kpi-info"><div class="kpi-label">VKYC PENDING</div><div class="kpi-value" id="vaPending">--</div><div class="kpi-sub">In Queue</div></div>
+          </div>
+          <div class="kpi-card teal">
+            <div class="kpi-icon teal">📈</div>
+            <div class="kpi-info"><div class="kpi-label">SUCCESS RATE</div><div class="kpi-value" id="vaSuccessRate">-- %</div><div class="kpi-sub">Overall</div></div>
+          </div>
+        </div>
+        <div class="performance-grid">
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon teal">🍩</span><h3>VKYC Status Distribution</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="vkycPieChart"></canvas></div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon blue">📊</span><h3>VKYC by Team</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="vkycTeamChart"></canvas></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: AUDIT & TENURE ═══════════════ -->
+      <section class="page-section" id="page-audit-tenure">
+        <div class="kpi-row" style="grid-template-columns: repeat(4, 1fr); margin-bottom:20px;">
+          <div class="kpi-card purple">
+            <div class="kpi-icon purple">🔍</div>
+            <div class="kpi-info"><div class="kpi-label">TOTAL AUDITS</div><div class="kpi-value" id="atTotalAudits">--</div><div class="kpi-sub">Combined</div></div>
+          </div>
+          <div class="kpi-card blue">
+            <div class="kpi-icon blue">🤖</div>
+            <div class="kpi-info"><div class="kpi-label">SYSTEM AUDITS</div><div class="kpi-value" id="atSystemAudits">--</div><div class="kpi-sub">Automated</div></div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-icon orange">👤</div>
+            <div class="kpi-info"><div class="kpi-label">MANUAL AUDITS</div><div class="kpi-value" id="atManualAudits">--</div><div class="kpi-sub">Human Review</div></div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-icon green">⏱️</div>
+            <div class="kpi-info"><div class="kpi-label">AVG TENURE</div><div class="kpi-value" id="atAvgTenure">-- days</div><div class="kpi-sub">Loan period</div></div>
+          </div>
+        </div>
+        <div class="performance-grid">
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon orange">⏳</span><h3>Tenure Distribution</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="tenureDistChart"></canvas></div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon purple">🔍</span><h3>Audit Type Breakdown</h3></div>
+            <div class="dash-card-body"><div class="perf-chart-container"><canvas id="auditTypeChart"></canvas></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: HOURLY TREND ═══════════════ -->
+      <section class="page-section" id="page-hourly-trend">
+        <div class="dash-card">
+          <div class="dash-card-header"><span class="card-icon blue">⏱️</span><h3>Hourly Approval Trend (Detailed)</h3></div>
+          <div class="dash-card-body">
+            <div class="perf-chart-container" style="height:400px;">
+              <canvas id="hourlyDetailChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="performance-grid" style="margin-top:16px;">
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon green">📊</span><h3>Peak Hours Analysis</h3></div>
+            <div class="dash-card-body">
+              <div class="perf-chart-container"><canvas id="peakHoursChart"></canvas></div>
+            </div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-card-header"><span class="card-icon orange">📋</span><h3>Hourly Breakdown</h3></div>
+            <div class="dash-card-body">
+              <div class="table-scroll" style="max-height:280px;">
+                <table class="data-table" id="hourlyBreakdownTable">
+                  <thead><tr><th>Hour</th><th>Reviews</th><th>Approvals</th><th>Rate %</th></tr></thead>
+                  <tbody><tr class="no-data-row"><td colspan="4"><div class="no-data-state"><div class="no-data-icon">⏱️</div><div class="no-data-text">No data available</div></div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ PAGE: RAW DATA ═══════════════ -->
+      <section class="page-section" id="page-raw-data">
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <span class="card-icon blue">📄</span>
+            <h3>Raw Data</h3>
+          </div>
+          <div class="dash-card-body">
+            <div class="raw-data-controls">
+              <input type="text" class="search-input" id="rawDataSearch" placeholder="🔍 Search data...">
+              <button class="btn btn-secondary" id="rawDataExport">📥 Export Raw Data</button>
+              <span style="color:var(--text-muted); font-size:0.78rem;" id="rawDataCount">0 records</span>
+            </div>
+            <div class="full-table-wrapper">
+              <table class="data-table" id="rawDataTable">
+                <thead><tr><th>Upload a data sheet to view raw data</th></tr></thead>
+                <tbody>
+                  <tr class="no-data-row">
+                    <td>
+                      <div class="no-data-state">
+                        <div class="no-data-icon">📄</div>
+                        <div class="no-data-text">No data uploaded</div>
+                        <div class="no-data-sub">Upload a CSV or Excel file to see the data</div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /content-area -->
+  </main>
+
+</div><!-- /app-layout -->
+
+<!-- ─────── BOTTOM NAVIGATION ─────── -->
+<nav class="bottom-nav">
+  <button class="bottom-nav-item active" data-page="overview">Overview</button>
+  <button class="bottom-nav-item" data-page="team-performance">Team Performance</button>
+  <button class="bottom-nav-item" data-page="approval-analysis">Approval Analysis</button>
+  <button class="bottom-nav-item" data-page="vkyc-analysis">VKYC Analysis</button>
+  <button class="bottom-nav-item" data-page="audit-tenure">Audit &amp; Tenure</button>
+  <button class="bottom-nav-item" data-page="hourly-trend">Hourly Trend</button>
+  <button class="bottom-nav-item" data-page="raw-data">Raw Data</button>
+  <button class="bottom-nav-add" id="btnUploadViaNav" title="Upload data">+</button>
+</nav>
+
+<!-- Side Panel Toggle -->
+<button class="side-panel-toggle" id="sidePanelToggle">Visualizations  Filters</button>
+
+<script src="app.js"></script>
+</body>
+</html>

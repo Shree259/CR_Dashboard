@@ -1,0 +1,31 @@
+CR Team,Agent Name,Review Count,Approval Count,KPI Target,Approval Type,Loan Type,EMI Amount,VKYC Status,Tenure,Status,Pending Flag,Audit Type,Timestamp
+Team Alpha,Rajesh Kumar,45,38,40,System,Re-loan,25000,Approved,60,Approved,0,System,2026-05-29 10:15:00
+Team Alpha,Priya Singh,52,44,40,System,First Loan,32000,Approved,90,Approved,0,System,2026-05-29 10:30:00
+Team Alpha,Amit Verma,38,30,40,Manual,First Loan,18000,Rejected,120,Approved,0,Manual,2026-05-29 11:00:00
+Team Alpha,Sneha Patel,41,35,40,System,Re-loan,27000,Approved,45,Approved,0,System,2026-05-29 11:30:00
+Team Beta,Vikram Sharma,55,48,45,System,Re-loan,35000,Approved,60,Approved,0,System,2026-05-29 12:00:00
+Team Beta,Neha Gupta,47,40,45,Manual,First Loan,22000,Dropped,180,Approved,0,Manual,2026-05-29 12:30:00
+Team Beta,Rahul Joshi,36,28,45,System,First Loan,15000,Missed,90,Pending,1,System,2026-05-29 13:00:00
+Team Beta,Divya Reddy,50,43,45,System,Re-loan,30000,Approved,120,Approved,0,System,2026-05-29 13:30:00
+Team Gamma,Suresh Nair,60,52,50,System,Re-loan,40000,Approved,60,Approved,0,System,2026-05-29 14:00:00
+Team Gamma,Kavita Iyer,43,36,50,Manual,First Loan,20000,Approved,150,Approved,0,Manual,2026-05-29 14:30:00
+Team Gamma,Arun Das,48,41,50,System,Re-loan,28000,Rejected,90,Rejected,0,System,2026-05-29 15:00:00
+Team Gamma,Meera Jain,39,33,50,System,First Loan,16000,Approved,30,Approved,0,System,2026-05-29 15:30:00
+Team Delta,Rohan Kapoor,53,46,42,System,Re-loan,33000,Approved,60,Approved,0,System,2026-05-29 16:00:00
+Team Delta,Anita Bose,44,37,42,Manual,First Loan,21000,Dropped,120,Approved,0,Manual,2026-05-29 16:30:00
+Team Delta,Kiran Rao,35,26,42,System,Re-loan,14000,Missed,180,Pending,1,System,2026-05-29 17:00:00
+Team Delta,Pooja Menon,49,42,42,System,First Loan,29000,Approved,90,Approved,0,System,2026-05-29 17:30:00
+Team Alpha,Sanjay Mishra,42,36,40,System,Re-loan,24000,Approved,60,Approved,0,System,2026-05-29 18:00:00
+Team Beta,Ritu Saxena,46,39,45,Manual,First Loan,26000,Approved,120,Approved,0,Manual,2026-05-29 18:30:00
+Team Gamma,Deepak Tiwari,51,44,50,System,Re-loan,31000,Rejected,90,Rejected,0,System,2026-05-29 19:00:00
+Team Delta,Swati Pandey,40,34,42,System,First Loan,19000,Approved,150,Approved,0,System,2026-05-29 19:30:00
+Team Alpha,Nikhil Chopra,58,50,40,System,Re-loan,38000,Approved,60,Approved,0,System,2026-05-29 11:15:00
+Team Beta,Pallavi Desai,33,25,45,Manual,First Loan,12000,Dropped,90,Pending,1,Manual,2026-05-29 12:45:00
+Team Gamma,Manoj Kumar,56,48,50,System,Re-loan,36000,Approved,120,Approved,0,System,2026-05-29 14:15:00
+Team Delta,Shilpa Agarwal,45,38,42,System,First Loan,25000,Approved,45,Approved,0,System,2026-05-29 16:15:00
+Team Alpha,Vivek Sinha,37,30,40,System,Re-loan,17000,Missed,180,Approved,0,System,2026-05-29 10:45:00
+Team Beta,Anjali Malik,54,47,45,System,First Loan,34000,Approved,60,Approved,0,System,2026-05-29 13:15:00
+Team Gamma,Tushar Bhatt,41,35,50,Manual,Re-loan,23000,Approved,90,Approved,0,Manual,2026-05-29 15:45:00
+Team Delta,Preeti Chandra,48,41,42,System,First Loan,28000,Rejected,120,Rejected,0,System,2026-05-29 17:45:00
+Team Alpha,Gaurav Yadav,50,43,40,System,Re-loan,30000,Approved,60,Approved,0,System,2026-05-29 11:45:00
+Team Beta,Smita Kulkarni,44,37,45,System,First Loan,22000,Approved,90,Approved,0,System,2026-05-29 13:45:00
