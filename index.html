@@ -13,6 +13,10 @@
   <!-- jsPDF + html2canvas for PDF export -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- PDF.js for reading PDF uploads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js for reading DOCX uploads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <!-- JSZip for PBIX/archive export -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
@@ -128,8 +132,8 @@
       <label for="fileUpload">
         <span>📁</span> Upload Data Sheet
       </label>
-      <input type="file" id="fileUpload" accept=".csv,.xlsx,.xls">
-      <span class="upload-hint">Supports CSV, XLSX, XLS files</span>
+      <input type="file" id="fileUpload" accept=".csv,.xlsx,.xls,.doc,.docx,.pdf">
+      <span class="upload-hint">Supports CSV, XLSX, XLS, DOCX, DOC &amp; PDF files</span>
       <span class="upload-status" id="uploadStatus">
         <span>✅</span> <span id="uploadFileName"></span>
       </span>

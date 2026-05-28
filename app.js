@@ -134,6 +134,20 @@ function handleFileUpload(e) {
   showLoading(true);
   AppState.fileName = file.name;
 
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (ext === 'pdf') {
+    parsePDFFile(file);
+  } else if (ext === 'docx' || ext === 'doc') {
+    parseDOCXFile(file);
+  } else {
+    // CSV, XLSX, XLS — use SheetJS
+    parseSpreadsheetFile(file);
+  }
+}
+
+// ── Spreadsheet parser (CSV, XLSX, XLS) ──
+function parseSpreadsheetFile(file) {
   const reader = new FileReader();
   reader.onload = function (event) {
     try {
@@ -141,35 +155,219 @@ function handleFileUpload(e) {
       const workbook = XLSX.read(data, { type: 'array' });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-
-      if (jsonData.length === 0) {
-        showToast('No data found in the file', 'error');
-        showLoading(false);
-        return;
-      }
-
-      AppState.headers = Object.keys(jsonData[0]);
-      AppState.rawData = jsonData;
-
-      // Auto-map columns
-      autoMapColumns();
-
-      // Show mapping modal for user confirmation
-      showMappingModal();
-
-      // Update upload status
-      document.getElementById('uploadStatus').classList.add('visible');
-      document.getElementById('uploadFileName').textContent = `${file.name} (${jsonData.length} rows)`;
-
-      showLoading(false);
-      showToast(`Loaded ${jsonData.length} rows from ${file.name}`, 'success');
+      finishUpload(jsonData, file.name);
     } catch (err) {
-      console.error('Parse error:', err);
-      showToast('Error parsing file. Please check format.', 'error');
+      console.error('Spreadsheet parse error:', err);
+      showToast('Error parsing spreadsheet. Please check format.', 'error');
       showLoading(false);
     }
   };
   reader.readAsArrayBuffer(file);
+}
+
+// ── PDF parser (uses PDF.js) ──
+async function parsePDFFile(file) {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    let allText = '';
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items.map(item => item.str).join(' ');
+      allText += pageText + '\n';
+    }
+
+    // Try to extract tabular data from the text
+    const jsonData = extractTableFromText(allText);
+
+    if (jsonData.length === 0) {
+      showToast('No tabular data found in PDF. Try CSV/XLSX instead.', 'error');
+      showLoading(false);
+      return;
+    }
+
+    finishUpload(jsonData, file.name);
+    showToast(`Extracted ${jsonData.length} rows from PDF`, 'success');
+  } catch (err) {
+    console.error('PDF parse error:', err);
+    showToast('Error reading PDF. Ensure it contains tabular data.', 'error');
+    showLoading(false);
+  }
+}
+
+// ── DOCX parser (uses Mammoth.js) ──
+async function parseDOCXFile(file) {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+    const html = result.value;
+
+    // Parse tables from HTML
+    const jsonData = extractTablesFromHTML(html);
+
+    if (jsonData.length === 0) {
+      // Fallback: try line-by-line text extraction
+      const textResult = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+      const textData = extractTableFromText(textResult.value);
+
+      if (textData.length === 0) {
+        showToast('No tabular data found in document. Try CSV/XLSX instead.', 'error');
+        showLoading(false);
+        return;
+      }
+
+      finishUpload(textData, file.name);
+    } else {
+      finishUpload(jsonData, file.name);
+    }
+
+    showToast(`Extracted ${AppState.rawData.length} rows from document`, 'success');
+  } catch (err) {
+    console.error('DOCX parse error:', err);
+    showToast('Error reading document. Try DOCX format or CSV/XLSX.', 'error');
+    showLoading(false);
+  }
+}
+
+// ── Extract table from HTML (for DOCX) ──
+function extractTablesFromHTML(html) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  const tables = doc.querySelectorAll('table');
+
+  if (tables.length === 0) return [];
+
+  // Use the largest table
+  let bestTable = tables[0];
+  let maxRows = 0;
+  tables.forEach(table => {
+    const rows = table.querySelectorAll('tr');
+    if (rows.length > maxRows) {
+      maxRows = rows.length;
+      bestTable = table;
+    }
+  });
+
+  const rows = bestTable.querySelectorAll('tr');
+  if (rows.length < 2) return [];
+
+  // First row = headers
+  const headers = [];
+  rows[0].querySelectorAll('th, td').forEach(cell => {
+    headers.push(cell.textContent.trim());
+  });
+
+  // Remaining rows = data
+  const data = [];
+  for (let i = 1; i < rows.length; i++) {
+    const cells = rows[i].querySelectorAll('td, th');
+    const rowObj = {};
+    cells.forEach((cell, j) => {
+      const header = headers[j] || `Column_${j + 1}`;
+      rowObj[header] = cell.textContent.trim();
+    });
+    if (Object.values(rowObj).some(v => v !== '')) {
+      data.push(rowObj);
+    }
+  }
+
+  return data;
+}
+
+// ── Extract table from plain text (for PDF / DOC fallback) ──
+function extractTableFromText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  if (lines.length < 2) return [];
+
+  // Try common delimiters: tab, pipe, comma, multiple spaces
+  const delimiters = ['\t', '|', ',', /\s{2,}/];
+  let bestDelimiter = null;
+  let bestConsistency = 0;
+
+  for (const delim of delimiters) {
+    const splitLines = lines.map(l =>
+      typeof delim === 'string' ? l.split(delim) : l.split(delim)
+    );
+    const colCounts = splitLines.map(s => s.length);
+    const modeCount = colCounts.sort((a, b) =>
+      colCounts.filter(v => v === a).length - colCounts.filter(v => v === b).length
+    ).pop();
+
+    if (modeCount >= 2) {
+      const consistency = colCounts.filter(c => c === modeCount).length / colCounts.length;
+      if (consistency > bestConsistency) {
+        bestConsistency = consistency;
+        bestDelimiter = delim;
+      }
+    }
+  }
+
+  if (!bestDelimiter || bestConsistency < 0.5) return [];
+
+  const splitLines = lines.map(l =>
+    typeof bestDelimiter === 'string'
+      ? l.split(bestDelimiter).map(s => s.trim())
+      : l.split(bestDelimiter).map(s => s.trim())
+  );
+
+  // Filter to rows that have the most common column count
+  const colCounts = splitLines.map(s => s.length);
+  const modeCount = [...colCounts].sort((a, b) =>
+    colCounts.filter(v => v === a).length - colCounts.filter(v => v === b).length
+  ).pop();
+
+  const validLines = splitLines.filter(s => s.length === modeCount);
+  if (validLines.length < 2) return [];
+
+  // First valid line = headers
+  const headers = validLines[0].map((h, i) => h || `Column_${i + 1}`);
+  const data = [];
+
+  for (let i = 1; i < validLines.length; i++) {
+    const rowObj = {};
+    validLines[i].forEach((val, j) => {
+      rowObj[headers[j]] = val;
+    });
+    if (Object.values(rowObj).some(v => v !== '')) {
+      data.push(rowObj);
+    }
+  }
+
+  return data;
+}
+
+// ── Common finish handler for all file types ──
+function finishUpload(jsonData, fileName) {
+  if (!jsonData || jsonData.length === 0) {
+    showToast('No data found in the file', 'error');
+    showLoading(false);
+    return;
+  }
+
+  AppState.headers = Object.keys(jsonData[0]);
+  AppState.rawData = jsonData;
+
+  // Auto-map columns
+  autoMapColumns();
+
+  // Show mapping modal for user confirmation
+  showMappingModal();
+
+  // Update upload status
+  document.getElementById('uploadStatus').classList.add('visible');
+  document.getElementById('uploadFileName').textContent = `${fileName} (${jsonData.length} rows)`;
+
+  showLoading(false);
+  showToast(`Loaded ${jsonData.length} rows from ${fileName}`, 'success');
 }
 
 function autoMapColumns() {
